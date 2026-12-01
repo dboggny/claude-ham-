@@ -25,7 +25,7 @@ The MCP endpoint is `http://localhost:8080/mcp`. Without `GITHUB_TOKEN`, search 
 
 Any host that runs a Dockerfile works (Fly.io, Railway, Render). Build from this folder, set the environment variables above, and expose port 8080. Check `/health`.
 
-Hams then add `https://YOUR-HOST/mcp` as a custom connector in Claude. If you set `ACCESS_KEY`, they also add a request header named `X-API-Key` with the key as its value (under Request headers in the connector dialog).
+Hams then add `https://YOUR-HOST/mcp` as a custom connector in Claude. If you set `ACCESS_KEY`, they also add a request header named `X-API-Key` with the key as its value (under Request headers in the connector dialog). If the dialog rejects the address first, put the key in the address instead: `https://YOUR-HOST/mcp?key=THE_KEY`.
 
 ## Safeguards
 

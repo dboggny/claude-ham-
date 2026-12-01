@@ -213,6 +213,8 @@ def test_access_key(kb):
         assert c.post("/mcp", headers=hdr, json=body).status_code == 401
         wrong = {**hdr, "Authorization": "Bearer nope"}
         assert c.post("/mcp", headers=wrong, json=body).status_code == 401
+        assert c.post("/mcp?key=nope", headers=hdr, json=body).status_code == 401
+        assert c.post("/mcp?key=s3cret", headers=hdr, json=body).status_code == 200
         for good in ({"Authorization": "Bearer s3cret"}, {"X-API-Key": "s3cret"}):
             r = c.post("/mcp", headers={**hdr, **good}, json=body)
             assert r.status_code == 200, r.text
