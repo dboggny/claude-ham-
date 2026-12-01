@@ -11,6 +11,7 @@ from __future__ import annotations
 import contextlib
 import hmac
 import os
+from urllib.parse import parse_qs
 from pathlib import Path
 
 import httpx
@@ -86,8 +87,9 @@ def build_server(kb: KnowledgeBase, submitter: GitHubSubmitter | None,
 
 
 class AccessKeyMiddleware:
-    """Pure ASGI check (safe for streaming). Key via `Authorization: Bearer <key>`
-    or `X-API-Key: <key>`. /health stays open."""
+    """Pure ASGI check (safe for streaming). Key via `Authorization: Bearer <key>`,
+    `X-API-Key: <key>`, or `?key=<key>` in the URL (for connector screens that
+    probe the address before headers can be added). /health stays open."""
 
     def __init__(self, app, access_key: str):
         self.app, self.key = app, access_key.encode()
@@ -98,6 +100,9 @@ class AccessKeyMiddleware:
             auth = headers.get("authorization", "")
             given = auth[7:] if auth.lower().startswith("bearer ") else ""
             given = given or headers.get("x-api-key", "")
+            if not given:
+                query = parse_qs(scope.get("query_string", b"").decode())
+                given = (query.get("key") or [""])[0]
             if not hmac.compare_digest(given.encode(), self.key):
                 await PlainTextResponse("Access key required",
                                         status_code=401)(scope, receive, send)
