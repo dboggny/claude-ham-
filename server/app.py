@@ -2,12 +2,14 @@
 
 Run:  uvicorn app:app --host 0.0.0.0 --port $PORT
 Env:  KB_REPO (owner/name), KB_BRANCH, GITHUB_TOKEN, DATA_DIR,
-      ALLOWED_HOSTS (comma list, e.g. ham-kb.fly.dev; optional)
+      ALLOWED_HOSTS (comma list, e.g. ham-kb.fly.dev; optional),
+      ACCESS_KEY (optional shared key; when set, /mcp requires it)
 """
 
 from __future__ import annotations
 
 import contextlib
+import hmac
 import os
 from pathlib import Path
 
@@ -83,7 +85,28 @@ def build_server(kb: KnowledgeBase, submitter: GitHubSubmitter | None,
     return mcp
 
 
-def build_app(mcp: MCPServer, allowed_hosts: list[str] | None = None) -> Starlette:
+class AccessKeyMiddleware:
+    """Pure ASGI check (safe for streaming). Key via `Authorization: Bearer <key>`
+    or `X-API-Key: <key>`. /health stays open."""
+
+    def __init__(self, app, access_key: str):
+        self.app, self.key = app, access_key.encode()
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope["path"] != "/health":
+            headers = {k.decode().lower(): v.decode() for k, v in scope["headers"]}
+            auth = headers.get("authorization", "")
+            given = auth[7:] if auth.lower().startswith("bearer ") else ""
+            given = given or headers.get("x-api-key", "")
+            if not hmac.compare_digest(given.encode(), self.key):
+                await PlainTextResponse("Access key required",
+                                        status_code=401)(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
+def build_app(mcp: MCPServer, allowed_hosts: list[str] | None = None,
+              access_key: str | None = None) -> Starlette:
     # The SDK defaults to localhost-only host checks, which would reject the
     # public hostname. Check against ALLOWED_HOSTS when given, else skip the
     # check (the server is stateless, cookie-free and public by design).
@@ -100,8 +123,13 @@ def build_app(mcp: MCPServer, allowed_hosts: list[str] | None = None) -> Starlet
     async def health(_request):
         return PlainTextResponse("ok")
 
-    return Starlette(routes=[Route("/health", health), Mount("/", app=asgi)],
-                     lifespan=lifespan)
+    app = Starlette(routes=[Route("/health", health), Mount("/", app=asgi)],
+                    lifespan=lifespan)
+
+    if access_key:
+        app.add_middleware(AccessKeyMiddleware, access_key=access_key)
+
+    return app
 
 
 def from_env() -> Starlette:
@@ -112,7 +140,8 @@ def from_env() -> Starlette:
                        Path(os.environ.get("DATA_DIR", "/data")) / "kb")
     submitter = GitHubSubmitter(repo, branch, token) if token else None
     hosts = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "").split(",") if h.strip()]
-    return build_app(build_server(kb, submitter, RateLimiter()), hosts)
+    key = os.environ.get("ACCESS_KEY") or None
+    return build_app(build_server(kb, submitter, RateLimiter()), hosts, key)
 
 
 # Created lazily so importing this module (tests) needs no environment.

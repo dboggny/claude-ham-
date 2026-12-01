@@ -200,3 +200,19 @@ async def test_mcp_end_to_end(kb):
             "author_callsign": "nope", "summary": "Simple 20m dipole build.",
             "details": "Cut 33 feet of wire per leg and hang it as an inverted V."}})
         assert "callsign" in bad
+
+
+def test_access_key(kb):
+    from starlette.testclient import TestClient
+    app = build_app(build_server(kb, None, RateLimiter()), access_key="s3cret")
+    hdr = {"Accept": "application/json, text/event-stream",
+           "Content-Type": "application/json"}
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+    with TestClient(app) as c:
+        assert c.get("/health").status_code == 200
+        assert c.post("/mcp", headers=hdr, json=body).status_code == 401
+        wrong = {**hdr, "Authorization": "Bearer nope"}
+        assert c.post("/mcp", headers=wrong, json=body).status_code == 401
+        for good in ({"Authorization": "Bearer s3cret"}, {"X-API-Key": "s3cret"}):
+            r = c.post("/mcp", headers={**hdr, **good}, json=body)
+            assert r.status_code == 200, r.text

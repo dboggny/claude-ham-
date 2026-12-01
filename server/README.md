@@ -19,12 +19,13 @@ The MCP endpoint is `http://localhost:8080/mcp`. Without `GITHUB_TOKEN`, search 
 - `GITHUB_TOKEN`: fine-grained token limited to this one repo, with Contents and Pull requests set to read and write
 - `DATA_DIR`: where the repo clone is kept (default `/data`)
 - `ALLOWED_HOSTS`: optional, the public hostname, e.g. `ham-kb.fly.dev`
+- `ACCESS_KEY`: optional shared key. When set, `/mcp` rejects requests without it. `/health` stays open
 
 ## Deploy
 
 Any host that runs a Dockerfile works (Fly.io, Railway, Render). Build from this folder, set the environment variables above, and expose port 8080. Check `/health`.
 
-Hams then add `https://YOUR-HOST/mcp` as a custom connector in Claude.
+Hams then add `https://YOUR-HOST/mcp` as a custom connector in Claude. If you set `ACCESS_KEY`, they also add a request header named `X-API-Key` with the key as its value (under Request headers in the connector dialog).
 
 ## Safeguards
 
