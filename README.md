@@ -6,10 +6,12 @@ Entries live in `entries/`, one markdown file per topic, and are searchable from
 
 ## Connect it to Claude
 
+The server is private. Ask the maintainer for the connection link, which ends in `?key=` followed by a code. Keep it to yourself.
+
 1. In Claude, open Customize, then Connectors.
 2. Choose Add, then Add custom connector.
 3. Name it anything, for example Ham Knowledge.
-4. Enter the address `https://claude-ham.onrender.com/mcp` and leave sign-in set to none.
+4. Paste the connection link you were given as the address and leave sign-in set to none.
 5. Click Add, then switch the connector on in the chat you are using.
 
 Free Claude accounts can have one custom connector. On Team and Enterprise plans an organization owner has to add it.
